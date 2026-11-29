@@ -4,6 +4,7 @@ import sys
 import urllib.parse
 import urllib.request
 from datetime import date 
+import sqlite3
 
 BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
 series_id = "DGS10"
@@ -48,3 +49,33 @@ for row in data["observations"]:
 print(skipped)
 print(len(cleaned))
 print(data["count"])
+
+# 1. Connect to a database file named rates.db
+# 2. Create a table named observations, if it doesn't exist yet
+# 3. Close the connection
+
+conn = sqlite3.connect("rates.db")
+conn.execute("""
+    CREATE TABLE IF NOT EXISTS observations (
+        series_id TEXT,
+        obs_date TEXT,
+        value REAL,
+        PRIMARY KEY (series_id, obs_date)
+    )
+                
+        """)
+
+# 1. Loop over your cleaned rows
+# 2.   Insert each one: the series, the date as text, the value
+# 3. After the loop, commit so the inserts are saved
+# 4. Count the rows in the table and print the count
+
+for obs_date, value in cleaned:
+    conn.execute(
+        "INSERT INTO observations (series_id, obs_date, value) VALUES (?, ?, ?)",
+        (series_id, obs_date.isoformat(), value)
+    )
+conn.commit()
+print(conn.execute("SELECT COUNT(*) FROM observations").fetchone())
+conn.close()
+#terminal command - sqlite3 rates.db "SELECT obs_date, value FROM observations ORDER BY value DESC LIMIT 1;"
