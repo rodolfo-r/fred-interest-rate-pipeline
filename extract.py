@@ -72,7 +72,10 @@ conn.execute("""
 
 for obs_date, value in cleaned:
     conn.execute(
-        "INSERT INTO observations (series_id, obs_date, value) VALUES (?, ?, ?)",
+        """
+        INSERT INTO observations (series_id, obs_date, value) VALUES (?, ?, ?)
+        ON CONFLICT (series_id, obs_date) DO UPDATE SET value = excluded.value
+        """,
         (series_id, obs_date.isoformat(), value)
     )
 conn.commit()
