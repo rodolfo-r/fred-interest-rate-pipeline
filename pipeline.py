@@ -3,7 +3,7 @@ import os
 import sys
 import urllib.parse
 import urllib.request
-from datetime import date 
+from datetime import date, timedelta
 import sqlite3
 
 BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
@@ -15,13 +15,15 @@ if api_key is None:
     sys.exit("FRED_API_KEY is not set")
         
 #extract function
-def extract(series_id, api_key):
+def extract(series_id, api_key, start_date):
     
     params = {
         "series_id": series_id,
         "api_key": api_key,
         "file_type": FILE_TYPE
     }
+    if start_date is not None:
+        params["observation_start"] = start_date
 
     query_string = urllib.parse.urlencode(params)
     url = BASE_URL + "?" + query_string
@@ -87,8 +89,16 @@ def load(series_id, rows):
     print(conn.execute("SELECT COUNT(*) FROM observations").fetchone())
     conn.close()
 
-print(get_watermark(series_id))
+watermark = get_watermark(series_id)
 
-observations = extract(series_id, api_key)
+if watermark is None:
+    start_date = None
+else:
+    last_date = date.fromisoformat(watermark)
+    start_date = (last_date - timedelta(days=7)).isoformat()
+
+print("Fetching", series_id, "starting", start_date)
+
+observations = extract(series_id, api_key, start_date)
 cleaned = transform(observations)
 load(series_id, cleaned)
